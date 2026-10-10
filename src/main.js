@@ -76,6 +76,13 @@ let speed = 0;
 const MAX_SPEED = 200;
 
 let gateInfo = null;
+
+// moving track stuff (hammers, windmills) and speed boost pads
+let updateTrack = null;
+let boosts = [];
+let boostCooldown = 0;
+const BOOST_RADIUS = 6;
+const BOOST_IMPULSE = 2000;
 let lastPos = new THREE.Vector3(0, 2, 0);
 let lastRot = new THREE.Quaternion();
 
@@ -476,28 +483,47 @@ function init() {
     physicsWorld = physicsState.physicsWorld;
     tmpTrans = physicsState.tmpTrans;
 
-    loadTrack(ammo, scene, physicsWorld);
     gateInfo = loadGates();
 
-    console.log("Building the car...");
+    const trackId = gameData?.trackId || "map1";
 
-    const car = makeCar(ammo, scene, physicsWorld, debugShapes, (readyCar) => {
-      carBody = readyCar.carBody;
-      vehicle = readyCar.vehicle;
-      wheelMeshes = readyCar.wheelMeshes;
-      carModel = readyCar.carModel;
-      angle = readyCar.currentSteeringAngle;
+    // wait for the track so the car has something to land on
+    loadTrack(
+      ammo,
+      scene,
+      physicsWorld,
+      (track, layout, update) => {
+        updateTrack = update;
+        boosts = layout.boosts;
 
-      console.log("Car model ready:", carModel);
+        console.log("Building the car...");
 
-      console.log("Starting countdown");
-      setTimeout(() => startCountdown(), 500);
+        const car = makeCar(
+          ammo,
+          scene,
+          physicsWorld,
+          debugShapes,
+          (readyCar) => {
+            carBody = readyCar.carBody;
+            vehicle = readyCar.vehicle;
+            wheelMeshes = readyCar.wheelMeshes;
+            carModel = readyCar.carModel;
+            angle = readyCar.currentSteeringAngle;
 
-      gameLoop();
-    });
+            console.log("Car model ready:", carModel);
 
-    carBody = car.carBody;
-    vehicle = car.vehicle;
+            console.log("Starting countdown");
+            setTimeout(() => startCountdown(), 500);
+
+            gameLoop();
+          },
+        );
+
+        carBody = car.carBody;
+        vehicle = car.vehicle;
+      },
+      trackId,
+    );
 
     setupControls();
   });
@@ -506,8 +532,7 @@ function init() {
   makeTimer();
   makeLeaderboard();
 
-  const trackId = gameData?.trackId || "map1";
-  makeMinimap(trackId);
+  makeMinimap(gameData?.trackId || "map1");
 }
 
 // fades out the loading screen once everything's ready
@@ -581,7 +606,6 @@ function moveCamera() {
 
 let physicsAccum = 0;
 
-// the main loop - steps physics on a fixed timestep and renders a frame
 function gameLoop() {
   requestAnimationFrame(gameLoop);
   const deltaTime = Math.min(clock.getDelta(), 0.1);
@@ -611,6 +635,9 @@ function gameLoop() {
       updateSpeedo(result.currentSpeed);
       angle = result.currentSteeringAngle;
       moveCarModel(window.Ammo, vehicle, carModel, wheelMeshes);
+
+      if (updateTrack) updateTrack(TIME_STEP);
+      checkBoost(TIME_STEP);
 
       checkIfOffTrack(window.Ammo, carBody, () => {
         angle = resetCar(
@@ -662,8 +689,29 @@ function gameLoop() {
   renderer.render(scene, camera);
 }
 
-// checks how upright the car is, and resets it if it's been stuck
-// tipped over for more than a second
+// gives the car a kick forward when it drives over a speed boost ramp
+function checkBoost(deltaTime) {
+  boostCooldown = Math.max(0, boostCooldown - deltaTime);
+  if (!carModel || boostCooldown > 0 || !gameState.raceStarted) return;
+
+  const onBoost = boosts.some(
+    (boost) =>
+      Math.hypot(carModel.position.x - boost.x, carModel.position.z - boost.z) <
+      BOOST_RADIUS,
+  );
+  if (!onBoost) return;
+
+  const forward = new THREE.Vector3();
+  carModel.getWorldDirection(forward);
+  forward.multiplyScalar(BOOST_IMPULSE);
+
+  const impulse = new window.Ammo.btVector3(forward.x, 0, forward.z);
+  carBody.applyCentralImpulse(impulse);
+  window.Ammo.destroy(impulse);
+
+  boostCooldown = 1;
+}
+
 function checkFlip(deltaTime) {
   const carUp = new THREE.Vector3(0, 1, 0);
   carUp.applyQuaternion(carModel.quaternion);
