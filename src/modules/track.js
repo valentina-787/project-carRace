@@ -5,7 +5,7 @@ import { buildScenery, SCENERY_MODELS } from "./scenery.js";
 export const TRACK_SCALE = 5;
 
 const GRASS_MODEL = "Terrain_Grass_Flat_1x1";
-const GRASS_Y = 0.5;
+export const GRASS_Y = 0.5;
 const GROUND_MARGIN = 14;
 const BASE_Y = -0.4;
 
@@ -380,6 +380,9 @@ function loadModels(mapId, names, onDone) {
             node.castShadow = true;
             node.receiveShadow = true;
             node.material.flatShading = true;
+            // some ramp and cliff banks are one-sided and look see-through
+            // from the grass, so draw both sides
+            node.material.side = THREE.DoubleSide;
           }
         });
         models[name] = gltf.scene;

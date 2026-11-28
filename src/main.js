@@ -10,6 +10,7 @@ import {
   showFinishScreen,
 } from "./modules/gates.js";
 import { setupWorld, updateWorld, TIME_STEP } from "./modules/physics.js";
+import { addTrophy } from "./modules/trophy.js";
 import { makeMinimap, updateMinimapDot } from "./modules/minimap.js";
 import { cleanName, checkColor } from "./modules/sanitize.js";
 
@@ -483,8 +484,6 @@ function init() {
     physicsWorld = physicsState.physicsWorld;
     tmpTrans = physicsState.tmpTrans;
 
-    gateInfo = loadGates();
-
     const trackId = gameData?.trackId || "map1";
 
     // wait for the track so the car has something to land on
@@ -495,6 +494,14 @@ function init() {
       (track, layout, update) => {
         updateTrack = update;
         boosts = layout.boosts;
+        gateInfo = loadGates(scene, layout.centerline);
+        addTrophy(
+          scene,
+          ammo,
+          physicsWorld,
+          layout.centerline[1],
+          layout.centerline[2],
+        );
 
         console.log("Building the car...");
 
@@ -658,20 +665,18 @@ function gameLoop() {
       moveCamera();
 
       if (gateInfo) {
-        const raceFinished = checkGate(carModel, gateInfo);
+        if (gameState.raceStarted && !gameState.raceFinished) {
+          if (checkGate(carModel, gateInfo)) {
+            clearInterval(timerId);
+            updateTimer();
+            showFinishScreen(timerEl.contentElement.innerText);
+          }
+        }
 
         lastPos.copy(gateInfo.currentGatePosition);
         lastRot.copy(gateInfo.currentGateQuaternion);
 
         window.gateInfo = gateInfo;
-
-        if (raceFinished && !gameState.raceFinished) {
-          showFinishScreen(gateInfo.totalGates, null);
-
-          if (timerId) {
-            clearInterval(timerId);
-          }
-        }
 
         updateFades(gateInfo.fadingGates);
       }

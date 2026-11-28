@@ -2,13 +2,14 @@
 
 A 3D racing game built with Three.js and Ammo.js physics. Drive a car with realistic car physics, race against the clock, and try to beat your own time.
 
-This is a work-in progress class project —> the racetrack, checkpoints, and results screen are still being built.
+This is a work-in progress class project —> the minimap and results screen are still being built.
 
 ## Features
 
 - **Physics-Based Driving**: Real vehicle physics (Ammo.js) with speed dependent steering, suspension, and collision
 - **3-2-1 Countdown**: Race starts after a countdown, with a live timer once it begins
 - **Speedometer**: Live KPH gauge that responds to acceleration/braking
+- **Checkpoints**: Drive through all 7 pink gates in order, then cross the finish line to stop the clock
 - **Single Player**: No accounts, no server, just open it and drive!!
 
 ## How to Play
