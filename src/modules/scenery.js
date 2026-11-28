@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { makeValeriaStatue } from "./valeria-statue.js";
 
 const SEED = 4391;
 let SCALE = 1;
@@ -101,6 +102,7 @@ export function buildScenery(models, layout, ground) {
     add,
     random,
   );
+  addValeriaStatue(take, group);
   addNature(ground, isFree, take, distanceToTrack, add, random);
 
   group.add(makeInstances(models, spots));
@@ -295,6 +297,20 @@ function addLandmarks(
       );
     }
   }
+}
+
+// monument on the driver's right of the finish banner.
+// cars climb the last hill heading +z, so the face points back at them.
+function addValeriaStatue(take, group) {
+  for (let x = -6; x <= -1; x++) {
+    for (let z = -7; z <= -1; z++) take(x, z);
+  }
+
+  const statue = makeValeriaStatue();
+  statue.position.set(-15, GRASS_Y, -16);
+  statue.rotation.y = Math.PI - 0.45;
+  statue.scale.setScalar(0.8);
+  group.add(statue);
 }
 
 // trees and rocks everywhere else
