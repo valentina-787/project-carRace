@@ -31,14 +31,15 @@ This is a work-in progress class project —> the racetrack, checkpoints, and re
 - JavaScript / HTML5 / CSS3 
 
 Status / Roadmap
-- Countdown, timer, speedometer, car physics
-- Real racetrack model + checkpoints/gates 
-- Minimap (the map of the track on the right upper corner)
-- Results screen after finishing 
-- Per color car models
+- Countdown, timer, speedometer, car physics (COMPLETE
+- Real racetrack model + checkpoints/gates (COMPLETE)
+- Minimap (the map of the track on the right upper corner) (NEED TO DO)
+- Results screen after finishing that displays your best time (NEED TO DO)
+- Per color car models (NEED TO DO)
 
 
 
 current demo : 
 
-<img width="1527" height="675" alt="Screenshot 2026-09-16 at 1 46 29 PM" src="https://github.com/user-attachments/assets/5fe6879c-0f75-49ca-bd37-db464d21302c" />
+<img width="1336" height="655" alt="Screenshot 2026-10-10 at 5 53 58 PM" src="https://github.com/user-attachments/assets/88bf64eb-06e5-4ce6-846d-911560614797" />
+
