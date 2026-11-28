@@ -9,8 +9,55 @@ class CarPreview {
     this.loaded = false;
     this.angle = 0;
     this.spinSpeed = 0.01;
+    this.carColor = "pink";
+
+    document.addEventListener("carColorChange", (event) => {
+    this.changeCarColor(event.detail);
+});
 
     this.setup();
+  }
+  
+  // changing color method
+  changeCarColor(color) {
+    this.carColor = color;
+
+    if (!this.model) return;
+
+    const colorValues = {
+      pink: 0xff6bb5,
+      cyan: 0x00cfe8,
+      blue: 0x0055ff,
+      orange: 0xff7300,
+      yellow: 0xffff00,
+    };
+
+    this.model.traverse((child) => {
+      if (
+        !child.isMesh ||
+        (child.name !== "Cube" && child.name !== "Mirror")
+      ) {
+        return;
+      }
+
+      const materials = Array.isArray(child.material)
+        ? child.material
+        : [child.material];
+
+      materials.forEach((material) => {
+        if (
+          material.name === "Material.001" ||
+          material.name === "Material.006" ||
+          material.name === "Material.011"
+        ) {
+          material.color.setHex(colorValues[color]);
+          material.emissive.setHex(0x000000);
+          material.emissiveIntensity = 0;
+          material.metalness = 0;
+          material.roughness = 0.8;
+        }
+      });
+    });
   }
 
   setup() {
@@ -18,15 +65,16 @@ class CarPreview {
 
     this.scene = new THREE.Scene();
 
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    // softer, more balanced lighting for color display
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
     this.scene.add(ambientLight);
 
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
-    directionalLight.position.set(1, 1, 1);
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    directionalLight.position.set(5, 8, 5);
     this.scene.add(directionalLight);
 
-    const pointLight = new THREE.PointLight(0xffffff, 2, 50);
-    pointLight.position.set(0, 10, 5);
+    const pointLight = new THREE.PointLight(0xffffff, 0.5, 50);
+    pointLight.position.set(-5, 5, 5);
     this.scene.add(pointLight);
 
     const width = this.box.clientWidth;
@@ -61,7 +109,29 @@ class CarPreview {
       (object) => {
         this.model = object;
 
+    // give the body and mirror paint materials their own copies
+    this.model.traverse((child) => {
+      if (child.isMesh && (child.name === "Cube" || child.name === "Mirror")) {
+        const materials = Array.isArray(child.material)
+          ? child.material
+          : [child.material];
+
+        child.material = materials.map((material) => {
+          if (
+            material.name === "Material.001" ||
+            material.name === "Material.006" ||
+            material.name === "Material.011"
+          ) {
+            return material.clone();
+          }
+
+          return material;
+        });
+      }
+    });
+
         const box = new THREE.Box3().setFromObject(this.model);
+
         const size = box.getSize(new THREE.Vector3());
         const longestSide = Math.max(size.x, size.y, size.z) || 1;
         const targetSize = 6;
@@ -72,6 +142,9 @@ class CarPreview {
 
         this.scene.add(this.model);
         this.loaded = true;
+
+        // apply the default selected color
+        this.changeCarColor(this.carColor);
 
         console.log("Loaded preview car");
       },

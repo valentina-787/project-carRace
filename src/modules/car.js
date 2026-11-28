@@ -26,7 +26,7 @@ const TURN_SPEED = 1.5;
 const TURN_RETURN_SPEED = 2;
 
 // builds the car's physics body + wheels, then loads the 3d model on top
-export function makeCar(ammo, scene, physicsWorld, debugShapes, onReady) {
+export function makeCar(ammo, scene, physicsWorld, debugShapes, playerColor, onReady) {
   console.log("Setting up car physics");
 
   const car = {
@@ -115,7 +115,7 @@ export function makeCar(ammo, scene, physicsWorld, debugShapes, onReady) {
     car.wheelMeshes.push(null);
   }
 
-  loadCarModel(ammo, scene, car, wheelSpots, (readyCar) => {
+  loadCarModel(ammo, scene, car, wheelSpots, playerColor, (readyCar) => {
     console.log("Car model finished loading");
     if (onReady) onReady(readyCar);
   });
@@ -125,7 +125,7 @@ export function makeCar(ammo, scene, physicsWorld, debugShapes, onReady) {
   return car;
 }
 
-function loadCarModel(ammo, scene, car, wheelSpots, onModelReady) {
+function loadCarModel(ammo, scene, car, wheelSpots, playerColor, onModelReady) {
   const loader = new FBXLoader(window.loader);
 
   loader.load(
@@ -140,10 +140,49 @@ function loadCarModel(ammo, scene, car, wheelSpots, onModelReady) {
       visualMesh.rotation.y = Math.PI;
       visualMesh.position.set(0, 0, 0);
 
+      // match the selected color name to its hexadecimal color
+      const colorOptions = {
+        pink: 0xff1493,
+        cyan: 0x00cfe8,
+        blue: 0x0055ff,
+        orange: 0xff7300,
+        yellow: 0xffe000,
+      };
+
+      // get the selected color or pink as the default
+      const selectedColor = colorOptions[playerColor] || colorOptions.pink;
+
       visualMesh.traverse((node) => {
         if (node.isMesh) {
           node.castShadow = true;
           node.receiveShadow = false;
+
+          // Some FBX materials are shared, so clone before changing them
+          if (Array.isArray(node.material)) {
+            node.material = node.material.map((material) => {
+              const updatedMaterial = material.clone();
+
+              if (
+                ["Material.001", "Material.006", "Material.011"].includes(
+                  updatedMaterial.name,
+                )
+              ) {
+                updatedMaterial.color.setHex(selectedColor);
+              }
+
+              return updatedMaterial;
+            });
+          } else if (node.material) {
+            node.material = node.material.clone();
+
+            if (
+              ["Material.001", "Material.006", "Material.011"].includes(
+                node.material.name,
+              )
+            ) {
+              node.material.color.setHex(selectedColor);
+            }
+          }
         }
       });
 

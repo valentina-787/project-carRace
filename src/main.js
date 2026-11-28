@@ -481,25 +481,30 @@ function init() {
 
     console.log("Building the car...");
 
-    const car = makeCar(ammo, scene, physicsWorld, debugShapes, (readyCar) => {
-      carBody = readyCar.carBody;
-      vehicle = readyCar.vehicle;
-      wheelMeshes = readyCar.wheelMeshes;
-      carModel = readyCar.carModel;
-      angle = readyCar.currentSteeringAngle;
+    const car = makeCar(
+      ammo,
+      scene,
+      physicsWorld,
+      debugShapes,
+      players[0].playerColor, // Pass the color selected in the lobby
+      (readyCar) => {
+        carBody = readyCar.carBody;
+        vehicle = readyCar.vehicle;
+        wheelMeshes = readyCar.wheelMeshes;
+        carModel = readyCar.carModel;
+        angle = readyCar.currentSteeringAngle;
 
-      console.log("Car model ready:", carModel);
+        console.log("Car model ready:", carModel);
 
-      console.log("Starting countdown");
-      setTimeout(() => startCountdown(), 500);
+        setupControls();
 
-      gameLoop();
-    });
+        console.log("Starting countdown");
+        setTimeout(() => startCountdown(), 500);
 
-    carBody = car.carBody;
-    vehicle = car.vehicle;
+        gameLoop();
+      },
+    );
 
-    setupControls();
   });
 
   makeCountdown();
