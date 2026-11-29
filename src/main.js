@@ -10,8 +10,8 @@ import {
   showFinishScreen,
 } from "./modules/gates.js";
 import { setupWorld, updateWorld, TIME_STEP } from "./modules/physics.js";
+import { makeMinimap, setMinimapRoute, updateMinimapDot } from "./modules/minimap.js";
 import { addTrophy } from "./modules/trophy.js";
-import { makeMinimap, updateMinimapDot } from "./modules/minimap.js";
 import { cleanName, checkColor } from "./modules/sanitize.js";
 
 // grab whatever the lobby page saved for us
@@ -494,6 +494,7 @@ function init() {
       (track, layout, update) => {
         updateTrack = update;
         boosts = layout.boosts;
+        setMinimapRoute(layout.centerline);
         gateInfo = loadGates(scene, layout.centerline);
         addTrophy(
           scene,
@@ -681,12 +682,12 @@ function gameLoop() {
       }
     }
 
+    if (carModel) {
+      updateMinimapDot(carModel);
+    }
+
     if (gameState.raceStarted) {
       updateLeaderboard();
-
-      if (carModel) {
-        updateMinimapDot(carModel);
-      }
     }
   }
 

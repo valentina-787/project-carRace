@@ -30,6 +30,7 @@ export function makeMinimap(trackId) {
   mapData.canvas.style.height = `${mapData.size}px`;
   mapData.canvas.style.backgroundColor = "rgba(0, 0, 0, 0.5)";
   mapData.canvas.style.borderRadius = "10px";
+  mapData.canvas.style.overflow = "hidden";
   mapData.canvas.style.boxShadow = "0 0 10px rgba(0, 0, 0, 0.5)";
   mapData.canvas.style.zIndex = "1000";
 
@@ -39,6 +40,12 @@ export function makeMinimap(trackId) {
 
   console.log(`Minimap created for track: ${mapData.trackId}`);
   return mapData;
+}
+
+// draws the racing line once the track layout is ready
+export function setMinimapRoute(points) {
+  if (!points || points.length === 0) return;
+  setupPoints(points);
 }
 
 // figures out the scale/offset so the track fits inside the minimap canvas
@@ -90,8 +97,8 @@ function drawMap() {
   if (!mapData.ctx || !mapData.points) return;
 
   mapData.ctx.clearRect(0, 0, mapData.size, mapData.size);
-  mapData.ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
-  mapData.ctx.shadowBlur = 5;
+  mapData.ctx.fillStyle = "#3c9a46";
+  mapData.ctx.fillRect(0, 0, mapData.size, mapData.size);
   mapData.ctx.beginPath();
 
   let started = false;
@@ -120,11 +127,14 @@ function drawMap() {
     }
   }
 
-  mapData.ctx.lineWidth = 10;
-  mapData.ctx.strokeStyle = "rgba(255, 255, 255, 0.6)";
+  mapData.ctx.lineJoin = "round";
+  mapData.ctx.lineCap = "round";
+  mapData.ctx.lineWidth = 14;
+  mapData.ctx.strokeStyle = "#f3e0c4";
   mapData.ctx.stroke();
-
-  mapData.ctx.shadowBlur = 0;
+  mapData.ctx.lineWidth = 3;
+  mapData.ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+  mapData.ctx.stroke();
 }
 
 // traces the minimap route straight from the track mesh's geometry
@@ -167,10 +177,7 @@ export function updateMinimapDot(carModel) {
   drawMap();
 
   if (carModel) {
-    const { x, y } = toMapCoords(
-      carModel.position.x / 8,
-      carModel.position.z / 8,
-    );
+    const { x, y } = toMapCoords(carModel.position.x, carModel.position.z);
 
     mapData.ctx.beginPath();
     mapData.ctx.arc(x, y, 5, 0, Math.PI * 2);
