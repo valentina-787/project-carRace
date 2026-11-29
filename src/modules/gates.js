@@ -1,33 +1,93 @@
 import * as THREE from "three";
 
 const FADE_TIME = 1.0;
+const CHECKPOINT_COUNT = 7; // plus the finish line
+const GATE_HEIGHT = 7;
+const GATE_COLOR = 0xff0080;
+const UP = new THREE.Vector3(0, 1, 0);
+
 let tempVec = new THREE.Vector3();
 
-export function loadGates() {
-  return {
-    gates: [],
+// spreads checkpoints evenly along the track and ends with the finish line
+export function loadGates(scene, centerline) {
+  const gates = [];
+
+  if (centerline && centerline.length > 1) {
+    for (let i = 1; i <= CHECKPOINT_COUNT; i++) {
+      const index = Math.floor((i / (CHECKPOINT_COUNT + 1)) * centerline.length);
+      gates.push(makeGate(centerline, index, false));
+    }
+    // point 1 is the middle of the first piece, under the finish banner
+    gates.push(makeGate(centerline, 1, true));
+    gates.forEach((gate) => scene.add(gate));
+  }
+
+  const gateData = {
+    gates,
     fadingGates: {},
     currentGateIndex: 0,
-    totalGates: 8,
+    totalGates: gates.length,
     currentGatePosition: new THREE.Vector3(0, 2, 0),
     currentGateQuaternion: new THREE.Quaternion(),
   };
+
+  fadeGateIn(0, gates, gateData.fadingGates);
+  return gateData;
+}
+
+// an arch over the road, facing the way the car drives through it
+function makeGate(centerline, index, isFinish) {
+  const point = centerline[index];
+  const next = centerline[(index + 1) % centerline.length];
+  const halfWidth = (point.width * 5) / 2;
+
+  const gate = new THREE.Group();
+  gate.position.set(point.x, point.y, point.z);
+  gate.quaternion.setFromAxisAngle(
+    UP,
+    Math.atan2(next.x - point.x, next.z - point.z),
+  );
+  gate.visible = false;
+  gate.userData = { passed: false, isFinish, halfWidth };
+
+  // the finish already has its checkered banner, so it only needs the trigger
+  if (!isFinish) {
+    const material = new THREE.MeshStandardMaterial({
+      color: GATE_COLOR,
+      emissive: GATE_COLOR,
+      emissiveIntensity: 0.4,
+      transparent: true,
+      opacity: 0,
+    });
+    const span = halfWidth + 1;
+
+    [-span, span].forEach((x) => {
+      const post = new THREE.Mesh(
+        new THREE.BoxGeometry(0.6, GATE_HEIGHT, 0.6),
+        material,
+      );
+      post.position.set(x, GATE_HEIGHT / 2, 0);
+      gate.add(post);
+    });
+
+    const bar = new THREE.Mesh(
+      new THREE.BoxGeometry(span * 2 + 0.6, 0.8, 0.6),
+      material,
+    );
+    bar.position.set(0, GATE_HEIGHT, 0);
+    gate.add(bar);
+  }
+
+  return gate;
 }
 
 // starts the fade-in animation for one gate
 export function fadeGateIn(gateIndex, gates, fadingGates) {
-  if (gateIndex >= gates.length) return;
-
   const gate = gates[gateIndex];
   if (!gate) return;
 
   gate.visible = true;
-
-  gate.traverse((child) => {
-    if (child.isMesh) {
-      child.material.opacity = 0;
-    }
-  });
+  setOpacity(gate, 0);
 
   fadingGates[gateIndex] = {
     gate: gate,
@@ -36,109 +96,65 @@ export function fadeGateIn(gateIndex, gates, fadingGates) {
   };
 }
 
+function setOpacity(gate, opacity) {
+  gate.traverse((child) => {
+    if (child.isMesh) child.material.opacity = opacity;
+  });
+}
+
 // updates all the gates currently fading in
 export function updateFades(fadingGates) {
   const now = Date.now();
 
   Object.entries(fadingGates).forEach(([index, fade]) => {
-    const { gate, startTime, duration } = fade;
-    const elapsed = now - startTime;
+    const elapsed = now - fade.startTime;
 
-    if (elapsed >= duration) {
-      gate.traverse((child) => {
-        if (child.isMesh) {
-          child.material.opacity = 1.0;
-        }
-      });
-
+    if (elapsed >= fade.duration) {
+      setOpacity(fade.gate, 1);
       delete fadingGates[index];
     } else {
-      const opacity = elapsed / duration;
-
-      gate.traverse((child) => {
-        if (child.isMesh) {
-          child.material.opacity = opacity;
-        }
-      });
+      setOpacity(fade.gate, elapsed / fade.duration);
     }
   });
 }
 
-// checks if the car is close enough to the next gate to count as passing it
+// checks if the car drove through the next gate, returns true on the finish
 export function checkGate(carModel, gateData) {
-  const {
-    gates,
-    currentGateIndex,
-    currentGatePosition,
-    currentGateQuaternion,
-  } = gateData;
+  const { gates, currentGateIndex } = gateData;
 
-  if (!carModel || gates.length === 0 || currentGateIndex >= gates.length)
-    return false;
+  if (!carModel || currentGateIndex >= gates.length) return false;
 
   const gate = gates[currentGateIndex];
-  if (!gate || gate.userData.passed) return false;
-
   gate.getWorldPosition(tempVec);
-  const gatePos = tempVec;
 
-  // squared distance so we skip the sqrt
-  const dx = carModel.position.x - gatePos.x;
-  const dy = carModel.position.y - gatePos.y;
-  const dz = carModel.position.z - gatePos.z;
-  const distSquared = dx * dx + dy * dy + dz * dz;
+  const flat = Math.hypot(
+    carModel.position.x - tempVec.x,
+    carModel.position.z - tempVec.z,
+  );
+  const rise = Math.abs(carModel.position.y - tempVec.y);
 
-  // 16 units away counts as "reached it" (256 = 16 squared)
-  if (distSquared < 256) {
-    console.log(
-      `Passed gate-${currentGateIndex === 7 ? "finish" : currentGateIndex}`,
-    );
-    currentGatePosition.copy(gatePos);
-    currentGateQuaternion.copy(gate.quaternion);
+  if (flat > gate.userData.halfWidth + 2 || rise > 8) return false;
 
-    gate.userData.passed = true;
+  gate.userData.passed = true;
+  gate.visible = false;
+  gateData.currentGatePosition.copy(tempVec);
+  gateData.currentGateQuaternion.copy(gate.quaternion);
+  gateData.currentGateIndex++;
 
-    if (gate.userData.isFinish) {
-      gateData.currentGateIndex++;
-      return true; // race is done
-    } else {
-      gateData.currentGateIndex++;
+  if (gate.userData.isFinish) return true;
 
-      if (gateData.currentGateIndex < gates.length) {
-        fadeGateIn(gateData.currentGateIndex, gates, gateData.fadingGates);
-      }
-    }
-  }
-
+  fadeGateIn(gateData.currentGateIndex, gates, gateData.fadingGates);
   return false;
 }
 
-// shows the big "FINISH" text + time, then fades out into the results screen
-export function showFinishScreen(totalGates, resetCallback) {
+// shows the big "FINISH" text + time, then calls onDone (e.g. a results screen)
+export function showFinishScreen(finalTime, onDone) {
   window.gameState.raceFinished = true;
 
   const speedo = document.getElementById("speedometer");
   if (speedo) {
     speedo.style.opacity = "0";
     speedo.style.transition = "opacity 0.5s ease";
-  }
-
-  const timer = document.querySelector(
-    'div[style*="position: absolute"][style*="top: 20px"][style*="left: 50%"]',
-  );
-  const finalTime = timer ? timer.innerText : "00:00";
-
-  // save the finish time wherever the leaderboard code is expecting it
-  if (window.rankings) {
-    const myId = localStorage.getItem("myPlayerId");
-    const myIndex = window.rankings.findIndex((p) => p.id === myId);
-
-    if (myIndex !== -1) {
-      window.rankings[myIndex].finishTime = finalTime;
-    }
-    console.log("Saved finish time:", window.rankings);
-  } else {
-    window.finishTimes[localStorage.getItem("myPlayerId")] = finalTime;
   }
 
   const finishBox = document.createElement("div");
@@ -177,6 +193,7 @@ export function showFinishScreen(totalGates, resetCallback) {
   timeBox.style.width = "fit-content";
   timeBox.style.margin = "0 auto";
   timeBox.style.marginTop = "30px";
+  timeBox.style.fontFamily = "'Poppins', sans-serif";
   timeBox.style.fontSize = "36px";
   timeBox.style.fontWeight = "bold";
   timeBox.style.color = "#ffffff";
@@ -204,9 +221,10 @@ export function showFinishScreen(totalGates, resetCallback) {
     timeBox.style.opacity = "0";
 
     setTimeout(() => {
-      document.body.removeChild(finishBox);
+      finishBox.remove();
+      if (onDone) onDone();
     }, 1000);
-  }, 4000);
+  }, 3000);
 
   return finishBox;
 }

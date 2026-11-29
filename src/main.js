@@ -11,6 +11,7 @@ import {
 } from "./modules/gates.js";
 import { setupWorld, updateWorld, TIME_STEP } from "./modules/physics.js";
 import { makeMinimap, setMinimapRoute, updateMinimapDot } from "./modules/minimap.js";
+import { addTrophy } from "./modules/trophy.js";
 import { cleanName, checkColor } from "./modules/sanitize.js";
 
 // grab whatever the lobby page saved for us
@@ -483,8 +484,6 @@ function init() {
     physicsWorld = physicsState.physicsWorld;
     tmpTrans = physicsState.tmpTrans;
 
-    gateInfo = loadGates();
-
     const trackId = gameData?.trackId || "map1";
 
     // wait for the track so the car has something to land on
@@ -496,6 +495,14 @@ function init() {
         updateTrack = update;
         boosts = layout.boosts;
         setMinimapRoute(layout.centerline);
+        gateInfo = loadGates(scene, layout.centerline);
+        addTrophy(
+          scene,
+          ammo,
+          physicsWorld,
+          layout.centerline[1],
+          layout.centerline[2],
+        );
 
         console.log("Building the car...");
 
@@ -504,7 +511,7 @@ function init() {
           scene,
           physicsWorld,
           debugShapes,
-          players[0].playerColor, // Pass the color selected in the lobby
+          players[0]?.playerColor, // Pass the color selected in the lobby
           (readyCar) => {
             carBody = readyCar.carBody;
             vehicle = readyCar.vehicle;
@@ -658,20 +665,18 @@ function gameLoop() {
       moveCamera();
 
       if (gateInfo) {
-        const raceFinished = checkGate(carModel, gateInfo);
+        if (gameState.raceStarted && !gameState.raceFinished) {
+          if (checkGate(carModel, gateInfo)) {
+            clearInterval(timerId);
+            updateTimer();
+            showFinishScreen(timerEl.contentElement.innerText);
+          }
+        }
 
         lastPos.copy(gateInfo.currentGatePosition);
         lastRot.copy(gateInfo.currentGateQuaternion);
 
         window.gateInfo = gateInfo;
-
-        if (raceFinished && !gameState.raceFinished) {
-          showFinishScreen(gateInfo.totalGates, null);
-
-          if (timerId) {
-            clearInterval(timerId);
-          }
-        }
 
         updateFades(gateInfo.fadingGates);
       }
