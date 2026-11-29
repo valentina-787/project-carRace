@@ -505,11 +505,12 @@ function init() {
 
         console.log("Building the car...");
 
-        const car = makeCar(
+        makeCar(
           ammo,
           scene,
           physicsWorld,
           debugShapes,
+          players[0]?.playerColor, // Pass the color selected in the lobby
           (readyCar) => {
             carBody = readyCar.carBody;
             vehicle = readyCar.vehicle;
@@ -519,20 +520,18 @@ function init() {
 
             console.log("Car model ready:", carModel);
 
+            setupControls();
+
             console.log("Starting countdown");
             setTimeout(() => startCountdown(), 500);
 
             gameLoop();
           },
         );
-
-        carBody = car.carBody;
-        vehicle = car.vehicle;
       },
       trackId,
     );
 
-    setupControls();
   });
 
   makeCountdown();

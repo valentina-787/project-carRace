@@ -3,7 +3,7 @@
 export const MAX_NAME_LEN = 15;
 
 export const COLORS = [
-  'red', 'orange', 'yellow', 'green', 'blue', 'indigo', 'violet'
+  'pink', 'cyan', 'blue', 'orange', 'yellow'
 ];
 
 const TIME_REGEX = /^\d{1,3}:[0-5]\d$/;

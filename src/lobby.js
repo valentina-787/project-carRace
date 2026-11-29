@@ -1,7 +1,7 @@
 import { cleanName } from "./modules/sanitize.js";
 
-// just hardcoding this for now maybe later we can add color options
-const DEFAULT_CAR_COLOR = "red";
+// default starting color
+const DEFAULT_CAR_COLOR = "pink";
 
 // handles the pre race screen - type a name, hit play
 class Lobby {
@@ -17,6 +17,9 @@ class Lobby {
     this.nameInput = document.getElementById("player-name-input");
     this.playButton = document.getElementById("play-btn");
 
+    this.colorButtons = document.querySelectorAll(".color-option");
+    this.selectedColor = DEFAULT_CAR_COLOR;
+
     this.nameInput.value = this.playerName;
   }
 
@@ -25,6 +28,24 @@ class Lobby {
       this.playerName =
         cleanName(this.nameInput.value, "") ||
         `Player_${Math.floor(Math.random() * 10000)}`;
+    });
+
+    this.colorButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        this.selectedColor = button.dataset.color;
+
+        document.dispatchEvent(
+          new CustomEvent("carColorChange", {
+            detail: this.selectedColor,
+          })
+        );
+
+        this.colorButtons.forEach((colorButton) => {
+          colorButton.classList.remove("selected");
+        });
+
+        button.classList.add("selected");
+      });
     });
 
     this.playButton.addEventListener("click", () => {
@@ -45,7 +66,7 @@ class Lobby {
           id: this.playerId,
           name: this.playerName,
           isHost: true,
-          playerColor: DEFAULT_CAR_COLOR,
+          playerColor: this.selectedColor,
         },
       ],
     };
