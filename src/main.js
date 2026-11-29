@@ -503,7 +503,7 @@ function init() {
           scene,
           physicsWorld,
           debugShapes,
-          players[0].playerColor, // Pass the color selected in the lobby
+          players[0]?.playerColor, // Pass the color selected in the lobby
           (readyCar) => {
             carBody = readyCar.carBody;
             vehicle = readyCar.vehicle;
