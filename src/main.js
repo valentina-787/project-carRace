@@ -101,6 +101,26 @@ let timerEl;
 let startTime = 0;
 let timerId;
 
+// personal best time variables
+const BEST_TIME_KEY = "carRaceBestTime";
+let bestTime = null;
+let bestTimeEl;
+
+// load the previously saved best time from the browser
+try {
+  const savedTime = localStorage.getItem(BEST_TIME_KEY);
+
+  if (savedTime !== null) {
+    const parsedTime = Number(savedTime);
+
+    if (Number.isFinite(parsedTime) && parsedTime > 0) {
+      bestTime = parsedTime;
+    }
+  }
+} catch (error) {
+  console.warn("Unable to load personal best time:", error);
+}
+
 let countdownDiv;
 
 let leaderboardEl;
@@ -168,6 +188,27 @@ function makeTimer() {
   timerEl.appendChild(timerLabel);
   timerEl.style.display = "none";
   timerEl.style.zIndex = "1000";
+
+  // create the personal best display below the race timer
+  bestTimeEl = document.createElement("div");
+  bestTimeEl.style.position = "relative";
+  bestTimeEl.style.left = "-50%";
+  bestTimeEl.style.marginTop = "8px";
+  bestTimeEl.style.background = "rgba(0, 0, 0, 0.5)";
+  bestTimeEl.style.color = "#ffda00";
+  bestTimeEl.style.padding = "8px 15px";
+  bestTimeEl.style.borderRadius = "10px";
+  bestTimeEl.style.fontFamily = "'Poppins', sans-serif";
+  bestTimeEl.style.fontSize = "16px";
+  bestTimeEl.style.fontWeight = "bold";
+  bestTimeEl.style.textAlign = "center";
+  bestTimeEl.style.boxShadow = "0 0 20px rgba(0, 0, 0, 0.5)";
+
+  // display the saved record or a placeholder for new players
+  bestTimeEl.textContent =
+    bestTime === null ? "BEST: --:--" : `BEST: ${formatTime(bestTime)}`;
+
+  timerEl.appendChild(bestTimeEl);
 
   document.body.appendChild(timerEl);
 
@@ -313,11 +354,8 @@ function startTimer() {
   }
 }
 
-// updates the MM:SS text
-function updateTimer() {
-  if (!timerEl || !timerEl.contentElement) return;
-
-  const elapsedMs = Date.now() - startTime;
+// converts milliseconds into MM:SS format
+function formatTime(elapsedMs) {
   const elapsedSeconds = Math.floor(elapsedMs / 1000);
   const minutes = Math.floor(elapsedSeconds / 60);
   const seconds = elapsedSeconds % 60;
@@ -325,8 +363,40 @@ function updateTimer() {
   const minStr = String(minutes).padStart(2, "0");
   const secStr = String(seconds).padStart(2, "0");
 
-  timerEl.contentElement.innerText = `${minStr}:${secStr}`;
+  return `${minStr}:${secStr}`;
 }
+
+// updates the current race timer
+function updateTimer(elapsedMs = Date.now() - startTime) {
+  if (!timerEl || !timerEl.contentElement) return;
+
+  timerEl.contentElement.innerText = formatTime(elapsedMs);
+}
+
+// compares the completed race time with the personal best
+function updateBestTime(elapsedMs) {
+  // only replace the record if the player finishes faster
+  if (bestTime === null || elapsedMs < bestTime) {
+    bestTime = elapsedMs;
+
+    // save the new record for future races
+    try {
+      localStorage.setItem(BEST_TIME_KEY, String(bestTime));
+    } catch (error) {
+      console.warn("Unable to save personal best time:", error);
+    }
+
+    // update the personal best display
+    if (bestTimeEl) {
+      bestTimeEl.textContent = `BEST: ${formatTime(bestTime)}`;
+    }
+
+    return true;
+  }
+
+  return false;
+}
+
 
 // runs the 3-2-1-go countdown, then starts the race for real
 function startCountdown() {
@@ -668,8 +738,23 @@ function gameLoop() {
         if (gameState.raceStarted && !gameState.raceFinished) {
           if (checkGate(carModel, gateInfo)) {
             clearInterval(timerId);
-            updateTimer();
-            showFinishScreen(timerEl.contentElement.innerText);
+
+            // calculate the final race time in milliseconds
+            const finalElapsedMs = Date.now() - startTime;
+
+            // update the timer with the final race time
+            updateTimer(finalElapsedMs);
+
+            // check and save a new personal best
+            const isNewBest = updateBestTime(finalElapsedMs);
+
+            // display race results and personal best
+            showFinishScreen(
+              timerEl.contentElement.innerText,
+              undefined,
+              formatTime(bestTime),
+              isNewBest
+            );
           }
         }
 

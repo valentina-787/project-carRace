@@ -148,7 +148,7 @@ export function checkGate(carModel, gateData) {
 }
 
 // shows the big "FINISH" text + time, then calls onDone (e.g. a results screen)
-export function showFinishScreen(finalTime, onDone) {
+export function showFinishScreen(finalTime, onDone, personalBest = null, isNewBest = false) {
   window.gameState.raceFinished = true;
 
   const speedo = document.getElementById("speedometer");
@@ -203,6 +203,28 @@ export function showFinishScreen(finalTime, onDone) {
   timeBox.style.transition = "opacity 1s ease";
   timeBox.style.transitionDelay = "1s";
   timeBox.textContent = `TIME: ${finalTime}`;
+
+  // display the player's personal best race time
+  if (personalBest !== null) {
+    const bestText = document.createElement("div");
+    bestText.textContent = `BEST: ${personalBest}`;
+    bestText.style.color = "#ffda00";
+    bestText.style.fontSize = "24px";
+    bestText.style.marginTop = "8px";
+
+    timeBox.appendChild(bestText);
+  }
+
+  // congratulate the player if they set a new record
+  if (isNewBest) {
+    const recordText = document.createElement("div");
+    recordText.textContent = "NEW PERSONAL BEST!";
+    recordText.style.color = "#ffda00";
+    recordText.style.fontSize = "20px";
+    recordText.style.marginTop = "8px";
+
+    timeBox.appendChild(recordText);
+  }
 
   finishBox.appendChild(finishText);
   finishBox.appendChild(timeBox);
